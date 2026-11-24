@@ -1,5 +1,6 @@
 """Build one row per paired Treasury bill auction date. Run from the repository root."""
 
+from hashlib import sha256
 from pathlib import Path
 
 import pandas as pd
@@ -12,6 +13,8 @@ AMOUNTS = ["Total Accepted", "Total Tendered", "SOMA Accepted", "SOMA Tendered"]
 
 
 def build_sample():
+    expected_hash = "6e47db4d187ea181de02fbd057f05dc2895172e1b11fbec963aa9791aa576de0"
+    assert sha256(RAW.read_bytes()).hexdigest() == expected_hash, "The frozen Treasury export has changed"
     data = pd.read_csv(RAW, dtype="string")
     assert data.shape == (11154, 114), "Unexpected size of the frozen Treasury export"
     dates = pd.to_datetime(data["Auction Date"], format="%Y-%m-%d", errors="raise")
@@ -33,6 +36,11 @@ def build_sample():
     assert auctions["Security Term"].equals(auctions["Security Term Week Year"])
     assert not auctions.duplicated(["Auction Date", "Security Term"]).any()
 
+    issue = pd.to_datetime(auctions["Issue Date"], format="%Y-%m-%d", errors="raise")
+    maturity = pd.to_datetime(auctions["Maturity Date"], format="%Y-%m-%d", errors="raise")
+    auctions["term_days"] = (maturity - issue).dt.days
+    assert auctions["term_days"].gt(0).all(), "Check issue and maturity dates"
+
     # Treasury's bid-to-cover subtotal excludes the Federal Reserve's SOMA on BOTH sides.
     for column in AMOUNTS:
         auctions[column] = pd.to_numeric(auctions[column], errors="raise")
@@ -48,7 +56,7 @@ def build_sample():
     assert matches.all(), auctions.loc[~matches, ["Auction Date", "CUSIP", "Bid To Cover Ratio"]]
 
     # An outer join makes dates with only one maturity visible before forming pairs.
-    columns = ["Auction Date", "CUSIP", "accepted_usd", "tendered_usd", "bid_to_cover"]
+    columns = ["Auction Date", "CUSIP", "term_days", "accepted_usd", "tendered_usd", "bid_to_cover"]
     short = auctions.loc[auctions["Security Term"] == "13-Week", columns]
     long = auctions.loc[auctions["Security Term"] == "26-Week", columns]
     joined = short.merge(long, on="Auction Date", how="outer", validate="one_to_one",
