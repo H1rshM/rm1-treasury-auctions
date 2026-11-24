@@ -1,0 +1,2 @@
+# Preserve the original Treasury CSV byte for byte on every operating system.
+data/raw/*.csv -text
