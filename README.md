@@ -6,7 +6,7 @@ When 13-week and 26-week Treasury bills were auctioned on the same day from 2019
 
 ## Requirements
 
-Python is the project language. Software versions and run instructions will reflect the workflow executed at each stage.
+Python 3.12.14 and pandas 2.2.3 were used for sample construction. From the repository root, install the listed package with `python -m pip install -r requirements.txt`. No proprietary software, credentials, or network access are needed to run the cleaning step once dependencies are installed.
 
 ## Data
 
@@ -16,8 +16,13 @@ SHA-256 of the original file: `6e47db4d187ea181de02fbd057f05dc2895172e1b11fbec96
 
 ## How to run
 
-The replication workflow is under development.
+From the repository root, run `python run_all.py`. At this stage it rebuilds the two derived CSVs listed below. The raw file is included. Sample construction took about one second on the development machine.
 
 ## Output map
 
-Paper exhibits are scheduled for the analysis stage.
+| File | Producing script | Contents |
+|---|---|---|
+| `data/derived/sample_counts.csv` | `code/build_sample.py` | Record counts after each restriction, then the number of paired dates. |
+| `data/derived/paired_auctions.csv` | `code/build_sample.py` | One row per auction date, with CUSIP, dollar amounts and coverage for each maturity, and the 13-week minus 26-week coverage gap. |
+
+The `13w` and `26w` suffixes denote the maturity **as auctioned**. Tendered and accepted amounts are nominal U.S. dollars excluding the Federal Reserve's System Open Market Account (SOMA). Coverage is dollars bid per dollar accepted, at Treasury's published two-decimal precision. A zero gap is a tie at that precision. Paper exhibits will be added during analysis.

@@ -1,0 +1,86 @@
+"""Build one row per paired Treasury bill auction date. Run from the repository root."""
+
+from pathlib import Path
+
+import pandas as pd
+
+
+RAW = Path("data/raw/treasury_auctions_2026-11-24.csv")
+DERIVED = Path("data/derived")
+TERMS = ["13-Week", "26-Week"]
+AMOUNTS = ["Total Accepted", "Total Tendered", "SOMA Accepted", "SOMA Tendered"]
+
+
+def build_sample():
+    data = pd.read_csv(RAW, dtype="string")
+    assert data.shape == (11154, 114), "Unexpected size of the frozen Treasury export"
+    dates = pd.to_datetime(data["Auction Date"], format="%Y-%m-%d", errors="raise")
+    assert dates.notna().all(), "A missing auction date could hide an in-scope record"
+
+    period = data.loc[dates.between("2019-01-01", "2025-12-31")]
+    keys = ["CUSIP", "Issue Date"]
+    assert period[keys + ["Security Type"]].notna().all().all()
+    assert not period.duplicated(keys).any(), "Duplicate security and issue date"
+    bills = period.loc[period["Security Type"] == "Bill"]
+    assert bills["Cash Management Bill (CMB)"].isin(["Yes", "No"]).all()
+    regular = bills.loc[bills["Cash Management Bill (CMB)"] == "No"]
+    assert regular[["Security Term", "Security Term Week Year"]].notna().all().all()
+
+    # The advertised week term includes reopenings and holidays that shift the day count.
+    selected = regular["Security Term"].isin(TERMS)
+    assert selected.equals(regular["Security Term Week Year"].isin(TERMS))
+    auctions = regular.loc[selected].copy()
+    assert auctions["Security Term"].equals(auctions["Security Term Week Year"])
+    assert not auctions.duplicated(["Auction Date", "Security Term"]).any()
+
+    # Treasury's bid-to-cover subtotal excludes the Federal Reserve's SOMA on BOTH sides.
+    for column in AMOUNTS:
+        auctions[column] = pd.to_numeric(auctions[column], errors="raise")
+        assert auctions[column].notna().all() and auctions[column].ge(0).all()
+    auctions["bid_to_cover"] = pd.to_numeric(auctions["Bid To Cover Ratio"], errors="raise")
+    assert auctions["bid_to_cover"].notna().all()
+    auctions["accepted_usd"] = auctions["Total Accepted"] - auctions["SOMA Accepted"]
+    auctions["tendered_usd"] = auctions["Total Tendered"] - auctions["SOMA Tendered"]
+    assert auctions["accepted_usd"].gt(0).all()
+    assert auctions["tendered_usd"].ge(auctions["accepted_usd"]).all()
+    rebuilt = auctions["tendered_usd"] / auctions["accepted_usd"]
+    matches = rebuilt.round(2).eq(auctions["bid_to_cover"])
+    assert matches.all(), auctions.loc[~matches, ["Auction Date", "CUSIP", "Bid To Cover Ratio"]]
+
+    # An outer join makes dates with only one maturity visible before forming pairs.
+    columns = ["Auction Date", "CUSIP", "accepted_usd", "tendered_usd", "bid_to_cover"]
+    short = auctions.loc[auctions["Security Term"] == "13-Week", columns]
+    long = auctions.loc[auctions["Security Term"] == "26-Week", columns]
+    joined = short.merge(long, on="Auction Date", how="outer", validate="one_to_one",
+                         suffixes=("_13w", "_26w"), indicator=True)
+    unmatched = joined.loc[joined["_merge"] != "both", ["Auction Date", "_merge"]]
+    assert unmatched.empty, f"Investigate unmatched dates before excluding any:\n{unmatched}"
+    paired = joined.drop(columns="_merge").rename(columns={
+        "Auction Date": "auction_date", "CUSIP_13w": "cusip_13w", "CUSIP_26w": "cusip_26w"
+    }).sort_values("auction_date")
+    assert 2 * len(paired) == len(auctions)
+
+    # The first regular sale of the week beginning 31 Dec 2018 falls outside the study.
+    # Check consecutive calendar weeks, allowing auctions to move away from Monday.
+    weeks = pd.to_datetime(paired["auction_date"]).dt.to_period("W-SUN")
+    expected = pd.period_range("2019-01-07", "2025-12-29", freq="W-SUN")
+    assert pd.PeriodIndex(weeks).equals(expected), "Investigate a missing or repeated auction week"
+    paired["coverage_gap_13w_minus_26w"] = (paired["bid_to_cover_13w"] - paired["bid_to_cover_26w"]).round(2)
+
+    counts = pd.Series({
+        "Raw auction records": len(data),
+        "Auction records dated 2019–2025": len(period),
+        "Bill records": len(bills),
+        "Regular bill records": len(regular),
+        "Regular 13-week and 26-week records": len(auctions),
+        "Distinct matched auction dates": len(paired),
+    }, name="count").rename_axis("sample_step")
+
+    DERIVED.mkdir(parents=True, exist_ok=True)
+    paired.to_csv(DERIVED / "paired_auctions.csv", index=False, float_format="%.2f")
+    counts.to_csv(DERIVED / "sample_counts.csv")
+    print(counts.to_string())
+
+
+if __name__ == "__main__":
+    build_sample()
