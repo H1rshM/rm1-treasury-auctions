@@ -2,27 +2,36 @@
 
 ## Overview
 
-When 13-week and 26-week Treasury bills were auctioned on the same day from 2019 through 2025, which maturity typically received more bids per dollar accepted, and by how much? This BEEM136 practice project uses the Treasury's published bid-to-cover ratios and gives each paired auction date equal weight.
+When 13-week and 26-week Treasury bills were auctioned on the same day in 2019–2025, which maturity received more bids per dollar accepted? This practice project pairs 365 regular sales of each maturity by auction date. It measures the median within-date coverage gap and the shares of dates favouring each maturity, overall and by calendar year.
 
 ## Requirements
 
-Python 3.12.14 and pandas 2.2.3 were used for sample construction. From the repository root, install the listed package with `python -m pip install -r requirements.txt`. No proprietary software, credentials, or network access are needed to run the cleaning step once dependencies are installed.
+Python 3.12.14, tested on Linux. The complete package versions are in [requirements.txt](requirements.txt). pandas constructs the sample and summaries, NumPy and Matplotlib produce the figure, and the Typst Python package compiles the editable paper with bundled fonts. The analysis is deterministic. No credentials, proprietary software, separate typesetting installation or research-data download are required.
 
 ## Data
 
-The primary source is the U.S. Treasury Bureau of the Fiscal Service, [Treasury Securities Auctions Data](https://fiscaldata.treasury.gov/datasets/treasury-securities-auctions-data/treasury-securities-auctions-data/). On 24 November 2026, the historical table was exported using **All** dates, **Select Columns → Select All**, and **Download CSV File**. The unchanged 11,154-row, 114-field export is `data/raw/treasury_auctions_2026-11-24.csv`. The historical table's record dates span 15 November 1979 to 30 October 2026. The study period is defined by **Auction Date**, inclusive of 1 January 2019 and 31 December 2025. Treasury [permits redistribution](https://fiscaldata.treasury.gov/api-documentation/#license-and-authorization).
+The Bureau of the Fiscal Service publishes the [Treasury Securities Auctions Data](https://fiscaldata.treasury.gov/datasets/treasury-securities-auctions-data/treasury-securities-auctions-data/). On 24 November 2026 the historical table was exported using **All** dates, **Select Columns → Select All**, then **Download CSV File**. The original file is included at `data/raw/treasury_auctions_2026-11-24.csv`. It contains 11,154 records and 114 fields. Its record dates span 15 November 1979 to 30 October 2026. The sample uses **Auction Date**. The script checks the original file’s SHA-256 against `6e47db4d187ea181de02fbd057f05dc2895172e1b11fbec963aa9791aa576de0`. See the [Treasury data-use terms](https://fiscaldata.treasury.gov/api-documentation/#license-and-authorization).
 
-SHA-256 of the original file: `6e47db4d187ea181de02fbd057f05dc2895172e1b11fbec963aa9791aa576de0`.
+Each issuance or reopening has a CUSIP and an issue date. Regular bill status and the advertised term identify in-scope auctions. The analytical data have one row per paired auction date. The suffixes `13w` and `26w` identify maturities as auctioned. The paired file retains the CUSIPs, actual days from issue to maturity, amounts tendered and accepted in nominal U.S. dollars excluding the System Open Market Account (SOMA), and Treasury’s published coverage ratios. The gap is the 13-week ratio minus the 26-week ratio. A tie means equal ratios at published precision. There is no imputation.
 
 ## How to run
 
-From the repository root, run `python run_all.py`. At this stage it rebuilds the two derived CSVs listed below. The raw file is included. Sample construction took about one second on the development machine.
+Open a terminal at the repository root. With Python 3.12 active, install the requirements once using `python -m pip install -r requirements.txt`. For isolation on Linux or macOS, first create an environment with `python -m venv .venv` and activate it with `source .venv/bin/activate`. On Windows PowerShell the activation command is `.\.venv\Scripts\Activate.ps1`.
+
+Run this single command from the root:
+
+```sh
+python run_all.py
+```
+
+The full rebuild takes approximately 2 seconds (0.03 minutes) on the tested Linux machine, excluding package installation. It recreates both derived CSVs, both tables, the figure and `paper/paper.pdf`. The raw CSV is the sole data input. After dependency installation the rebuild can run offline.
 
 ## Output map
 
-| File | Producing script | Contents |
+| Paper exhibit | Generating script | Output file |
 |---|---|---|
-| `data/derived/sample_counts.csv` | `code/build_sample.py` | Record counts after each restriction, then the number of paired dates. |
-| `data/derived/paired_auctions.csv` | `code/build_sample.py` | One row per auction date, with CUSIP, dollar amounts and coverage for each maturity, and the 13-week minus 26-week coverage gap. |
+| Table 1. Size and coverage of individual auctions | `code/analyze_auctions.py` | `output/tables/table1_characteristics.csv` |
+| Table 2. Within-date coverage gaps and frequency of higher coverage | `code/analyze_auctions.py` | `output/tables/table2_paired_gaps.csv` |
+| Figure 1. Distribution of same-day coverage gaps | `code/analyze_auctions.py` | `output/figures/figure1_gap_distribution.svg` |
 
-The `13w` and `26w` suffixes denote the maturity **as auctioned**. Tendered and accepted amounts are nominal U.S. dollars excluding the Federal Reserve's System Open Market Account (SOMA). Coverage is dollars bid per dollar accepted, at Treasury's published two-decimal precision. A zero gap is a tie at that precision. Paper exhibits will be added during analysis.
+`code/build_sample.py` creates `data/derived/sample_counts.csv` and `data/derived/paired_auctions.csv`. It verifies one-to-one date matching, successive auction weeks, valid amounts and agreement between the reconstructed subtotals and Treasury’s published ratios. An independent calculation from competitive, noncompetitive and foreign monetary authority components was also run against all 730 auctions during verification. The editable source `paper/paper.typ` reads the generated data, tables and figure directly. It formats the numbers in the text and exhibits at the precision shown.
