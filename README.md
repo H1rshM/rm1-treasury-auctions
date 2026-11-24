@@ -2,7 +2,7 @@
 
 ## Overview
 
-When 13-week and 26-week Treasury bills were auctioned on the same day in 2019–2025, which maturity received more bids per dollar accepted? This practice project pairs 365 regular sales of each maturity by auction date. It measures the median within-date coverage gap and the shares of dates favouring each maturity, overall and by calendar year.
+When 13-week and 26-week Treasury bills were auctioned on the same day in 2019–2025, which maturity received more bids per dollar accepted? The analysis pairs 365 regular sales of each maturity by auction date. It measures the median within-date coverage gap and the shares of dates favouring each maturity, overall and by calendar year.
 
 ## Requirements
 
