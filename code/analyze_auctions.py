@@ -34,7 +34,7 @@ def auction_characteristics(pairs):
 
 
 def compare_dates(period, gap):
-    # Keep ties in the denominator for both shares.
+    """Compare maturities within each date, keeping ties in all share denominators."""
     n = len(gap)
     row = {"period": period, "dates": n, "median_gap": gap.median(), "mean_gap": gap.mean()}
     counts = {"higher_13w": (gap > 0).sum(), "higher_26w": (gap < 0).sum(),
@@ -44,6 +44,30 @@ def compare_dates(period, gap):
         row[label] = count
         row[label + "_pct"] = 100 * count / n
     return row
+
+
+def summarize_pairs(pairs):
+    """Quantities used in the text, computed here so the paper only formats results."""
+    gap = pairs[GAP]
+    more_bids_short = pairs["tendered_usd_13w"] > pairs["tendered_usd_26w"]
+    more_bids_but_lower_coverage_13w = more_bids_short & (gap < 0)
+
+    # Keep the published ratios as the main measure. Check their two-decimal precision
+    # separately using ratios from the tendered and accepted dollar amounts.
+    short = pairs["tendered_usd_13w"] / pairs["accepted_usd_13w"]
+    long = pairs["tendered_usd_26w"] / pairs["accepted_usd_26w"]
+    unrounded_gap = short - long
+    return {
+        "excluded_by_exact_days": (pairs["term_days_13w"] != 91).sum() + (pairs["term_days_26w"] != 182).sum(),
+        "within_ten_cents": (gap.abs() <= 0.10).sum(),
+        "p25_gap": gap.quantile(0.25),
+        "p75_gap": gap.quantile(0.75),
+        "more_13w_bids_higher_26w_coverage": more_bids_but_lower_coverage_13w.sum(),
+        "share_pct_more_13w_bids_higher_26w_coverage": 100 * more_bids_but_lower_coverage_13w.mean(),
+        "published_ties_higher_13w_unrounded": ((gap == 0) & (unrounded_gap > 0)).sum(),
+        "higher_26w_unrounded": (unrounded_gap < 0).sum(),
+        "median_gap_unrounded": unrounded_gap.median(),
+    }
 
 
 def plot_distribution(gap):
@@ -66,7 +90,7 @@ def plot_distribution(gap):
     ax.text(0.03, 0.95, "26-week higher", color="#245776", transform=ax.transAxes, va="top")
     ax.text(0.97, 0.95, "13-week higher", color="#925129", transform=ax.transAxes,
             va="top", ha="right")
-    ax.set_xlabel("Coverage gap (13-week minus 26-week)")
+    ax.set_xlabel("13-week minus 26-week coverage (dollars bid per dollar accepted)")
     ax.set_ylabel("Auction dates")
     ax.set_xlim(-limit / 100 - 0.02, limit / 100 + 0.02)
     ax.set_xticks(np.arange(-limit, limit + 1, 20) / 100)
@@ -87,6 +111,8 @@ def main():
     auction_characteristics(pairs).to_csv(TABLES / "table1_characteristics.csv",
                                           index=False, float_format="%.6f")
 
+    summary = summarize_pairs(pairs)
+    pd.DataFrame([summary]).to_csv("data/derived/paired_summary.csv", index=False, float_format="%.9f")
     annual = [compare_dates(year, group[GAP])
               for year, group in pairs.groupby(pairs["auction_date"].dt.year)]
     overall = compare_dates("All dates", pairs[GAP])

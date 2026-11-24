@@ -9,7 +9,11 @@ import pandas as pd
 RAW = Path("data/raw/treasury_auctions_2026-11-24.csv")
 DERIVED = Path("data/derived")
 TERMS = ["13-Week", "26-Week"]
-AMOUNTS = ["Total Accepted", "Total Tendered", "SOMA Accepted", "SOMA Tendered"]
+AMOUNTS = [
+    "Total Accepted", "Total Tendered", "SOMA Accepted", "SOMA Tendered",
+    "Competitive Accepted", "Competitive Tendered", "Noncompetitive Accepted",
+    "FIMA Noncompetitive Accepted", "FIMA Noncompetitive Tendered",
+]
 
 
 def build_sample():
@@ -49,6 +53,13 @@ def build_sample():
     assert auctions["bid_to_cover"].notna().all()
     auctions["accepted_usd"] = auctions["Total Accepted"] - auctions["SOMA Accepted"]
     auctions["tendered_usd"] = auctions["Total Tendered"] - auctions["SOMA Tendered"]
+    # Build the same press-release subtotals from their individual components.
+    # Ordinary noncompetitive bids are accepted in full. FIMA is reported separately.
+    noncompetitive = auctions["Noncompetitive Accepted"]
+    accepted_parts = auctions["Competitive Accepted"] + noncompetitive + auctions["FIMA Noncompetitive Accepted"]
+    tendered_parts = auctions["Competitive Tendered"] + noncompetitive + auctions["FIMA Noncompetitive Tendered"]
+    assert accepted_parts.eq(auctions["accepted_usd"]).all(), "Accepted subtotal differs from its components"
+    assert tendered_parts.eq(auctions["tendered_usd"]).all(), "Tendered subtotal differs from its components"
     assert auctions["accepted_usd"].gt(0).all()
     assert auctions["tendered_usd"].ge(auctions["accepted_usd"]).all()
     rebuilt = auctions["tendered_usd"] / auctions["accepted_usd"]

@@ -8,7 +8,7 @@
 #let measure(w, m) = chars.find(r => r.weeks == w and r.measure == m)
 #let example = pairs.find(r => r.auction_date == "2024-04-01")
 #let cents = int(calc.round(calc.abs(float(all.median_gap)) * 100))
-#let day-exclusions = pairs.filter(r => r.term_days_13w != "91").len() + pairs.filter(r => r.term_days_26w != "182").len()
+#let paired-summary = csv("../data/derived/paired_summary.csv", row-type: dictionary).first()
 
 // Preserve trailing zeros and show a true minus sign in tables.
 #let fixed(v, digits) = {
@@ -21,7 +21,6 @@
 #let pct(v) = fixed(v, 1) + "%"
 #let dollars(b) = "$" + fixed(b, 1)
 #let thousands(s) = if s.len() > 3 { s.slice(0, -3) + "," + s.slice(-3) } else { s }
-#let near = pairs.filter(r => calc.abs(float(r.coverage_gap_13w_minus_26w)) <= 0.10).len()
 #let ink = rgb("#202c36")
 #let navy = rgb("#234d64")
 #let rule = rgb("#bac8ce")
@@ -47,7 +46,7 @@
 = Introduction
 On a day when the U.S. Treasury sells both three- and six-month bills, which sale attracts more dollars of bids for each dollar accepted? The shorter bill returns cash to investors sooner, but Treasury may also sell more of it. Dividing bids by awards puts bidding volume in proportion to the size of each sale.
 
-Greenwood, Hanson and Stein (2015) argue that short-term government debt provides monetary services to investors and that the Treasury trades off that benefit against refinancing risk. Their argument concerns the value of short debt. Auction coverage measures the volume submitted relative to the amount accepted at a particular sale. The U.S. Government Accountability Office (2026, pp. 31–32) uses coverage to compare broad security classes and weights its moving averages by offering size. The weekly bill schedule makes a different comparison possible. Matching the two issues sold on the same date holds the day’s market background in common and gives a small auction date the same weight as a large one.
+Greenwood, Hanson and Stein (2015) argue that short-term government debt provides monetary services to investors and that the Treasury trades off that benefit against refinancing risk. Their argument concerns the value of short debt. Auction coverage measures the volume submitted relative to the amount accepted at a particular sale. The U.S. Government Accountability Office (2026, pp. 31–32) uses coverage to compare broad security classes and weights its moving averages by offering size. The weekly bill schedule makes a different comparison possible. Matching the two issues sold on the same date holds the day’s market background in common while allowing Treasury to sell different amounts at each maturity. Each auction date receives equal weight.
 
 Across #all.dates dates, the 26-week bill had higher coverage on #all.higher_26w (#pct(all.higher_26w_pct)). The median within-date difference corresponds to #cents cents more bid per dollar accepted at the 26-week sale. The shorter bill nevertheless attracted more dollars of bids per auction on average.
 
@@ -57,7 +56,7 @@ The Bureau of the Fiscal Service’s historical _Treasury Securities Auctions Da
 == Identifying comparable sales
 A reopening can reuse a security identifier (CUSIP). The cleaning code therefore checks duplicates using CUSIP together with issue date, then checks that each auction date contains at most one sale of each selected term. Joining the two maturities on auction date gives one pair in every week from 7 January 2019 to 29 December 2025, including weeks in which the sale moved to Tuesday.
 
-The advertised term matters. For example, Treasury described the 1 April 2024 sale of CUSIP #example.cusip_13w as a 13-week bill even though it matured #example.term_days_13w days after issue (Treasury, 2024a). Selecting bills with exactly 91 or 182 days to maturity would omit #day-exclusions eligible auction records. The nominal week labels in two separate source fields agree for the selected sales.
+The advertised term matters. For example, Treasury described the 1 April 2024 sale of CUSIP #example.cusip_13w as a 13-week bill even though it matured #example.term_days_13w days after issue (Treasury, 2024a). Selecting bills with exactly 91 or 182 days to maturity would omit #paired-summary.excluded_by_exact_days eligible auction records. Both source fields for the advertised term agree on all selected sales.
 
 #caption("Table 1", [Size and coverage of individual auctions])
 #block(width: 100%)[
@@ -78,10 +77,10 @@ The advertised term matters. For example, Treasury described the 1 April 2024 sa
 
 #pagebreak()
 = Methods
-For each bill, coverage is the published bid-to-cover ratio. The numerator includes competitive tenders, noncompetitive tenders and the reported noncompetitive foreign and international monetary authority bids. The denominator is the corresponding accepted subtotal. SOMA rollovers are excluded from both. On the 13-week bill auctioned on 1 April 2024, #dollars(float(example.tendered_usd_13w) / 1e9) billion was tendered against #dollars(float(example.accepted_usd_13w) / 1e9) billion accepted, giving #example.bid_to_cover_13w. The 26-week release reports #example.bid_to_cover_26w (Treasury, 2024b, 2024c). Recalculation from the dollar subtotals agrees with all #flow.at(4).count published ratios after rounding to two decimals.
+For each bill, coverage is the published bid-to-cover ratio. The numerator includes competitive tenders, noncompetitive tenders and the reported noncompetitive foreign and international monetary authority bids. The denominator is the corresponding accepted subtotal. SOMA rollovers are excluded from both. On the 13-week bill auctioned on 1 April 2024, #dollars(float(example.tendered_usd_13w) / 1e9) billion was tendered against #dollars(float(example.accepted_usd_13w) / 1e9) billion accepted, giving #example.bid_to_cover_13w. The 26-week release reports #example.bid_to_cover_26w, so the gap that enters the analysis that day is #fixed(example.coverage_gap_13w_minus_26w, 2) (Treasury, 2024b, 2024c). Recalculation from the dollar subtotals agrees with all #flow.at(4).count published ratios after rounding to two decimals.
 
 == Matched comparison
-For date $t$, let $C_(13,t)$ and $C_(26,t)$ denote the published ratios. The observation of interest is $G_t = C_(13,t) - C_(26,t)$. A negative gap means more dollars bid per dollar accepted on the 26-week bill. The median is calculated from those date-level gaps. Taking the difference of two separate medians would discard the pairing. Each date contributes once to the median, the mean, and the shares above, below and exactly at zero. Ties are defined at Treasury’s reporting precision and remain in every share denominator.
+For date $t$, let $C_(13,t)$ and $C_(26,t)$ denote the published ratios. The observation of interest is $G_t = C_(13,t) - C_(26,t)$. A negative gap means more dollars bid per dollar accepted on the 26-week bill. The median is calculated from those date-level gaps. Taking the difference of two separate medians would discard the pairing. Each date contributes once to the median, the mean, and the shares above, below and exactly at zero. The primary comparison uses Treasury’s two-decimal ratios and counts ties in every share denominator. A precision check repeats the calculation using the underlying dollar subtotals before rounding.
 
 = Results
 #caption("Table 2", [Within-date coverage gaps and frequency of higher coverage])
@@ -101,11 +100,11 @@ For date $t$, let $C_(13,t)$ and $C_(26,t)$ denote the published ratios. The obs
 ]
 #note([Gaps are the 13-week ratio minus the 26-week ratio, in dollars bid per dollar accepted. The last three columns give dates and the percentage of the row total. Annual medians can fall halfway between two reported gaps. Percentages are rounded independently.])
 
-The median gap was #fixed(all.median_gap, 2), and the mean gap was #fixed(all.mean_gap, 3). The 26-week bill had higher coverage on #all.higher_26w dates, the 13-week bill on #all.higher_13w, and the two had the same published ratio on #all.tie dates. The six-month bill therefore led on roughly two dates in three. The three-month bill still had higher coverage on #pct(all.higher_13w_pct) of dates.
+The median gap was #fixed(all.median_gap, 2), and the mean gap was #fixed(all.mean_gap, 3). The 26-week bill had higher coverage on #all.higher_26w dates, the 13-week bill on #all.higher_13w, and the two had the same published ratio on #all.tie dates. Before rounding, the 13-week bill edges ahead on #paired-summary.published_ties_higher_13w_unrounded dates recorded as ties. The 26-week bill still leads on #paired-summary.higher_26w_unrounded dates, and the unrounded median gap is #fixed(paired-summary.median_gap_unrounded, 3).
 
-Table 1 shows why raw bidding volume gives a different impression. The shorter bill attracted #dollars(measure("13","Tendered (USD bn)").mean) billion per auction on average, compared with #dollars(measure("26","Tendered (USD bn)").mean) billion for the longer bill. The Treasury also accepted more at the shorter maturity, averaging #dollars(measure("13","Accepted (USD bn)").mean) billion versus #dollars(measure("26","Accepted (USD bn)").mean) billion. Which sale brought in more bids and which was more heavily covered are distinct empirical questions.
+Table 1 shows why raw bidding volume gives a different impression. The shorter bill attracted #dollars(measure("13","Tendered (USD bn)").mean) billion per auction on average, compared with #dollars(measure("26","Tendered (USD bn)").mean) billion for the longer bill. The Treasury also accepted more at the shorter maturity, averaging #dollars(measure("13","Accepted (USD bn)").mean) billion versus #dollars(measure("26","Accepted (USD bn)").mean) billion. The two rankings can reverse on the very same day. On #paired-summary.more_13w_bids_higher_26w_coverage of #all.dates dates (#pct(paired-summary.share_pct_more_13w_bids_higher_26w_coverage)), more bid dollars went to the 13-week bill, yet the 26-week bill had higher coverage. On those dates Treasury accepted proportionally more dollars at the shorter maturity.
 
-The annual results put the pooled median in perspective. In 2020 the 26-week bill led on #year("2020").higher_26w of #year("2020").dates dates, with a median gap of #fixed(year("2020").median_gap, 2). In 2023 the corresponding median was #fixed(year("2023").median_gap, 3). Every calendar year had a negative median, even though its size varied. The direction of the pooled result also holds within each year. These comparisons leave open why the size of the gap varied.
+The annual results put the pooled median in perspective. In 2020 the 26-week bill led on #year("2020").higher_26w of #year("2020").dates dates, with a median gap of #fixed(year("2020").median_gap, 2). In 2023 the corresponding median was #fixed(year("2023").median_gap, 3). The median favoured the longer bill in every calendar year. These comparisons leave open why the size of its advantage varied.
 
 #pagebreak()
 #caption("Figure 1", [Distribution of same-day coverage gaps])
@@ -113,7 +112,7 @@ The annual results put the pooled median in perspective. In 2020 the 26-week bil
   alt: "Histogram of weekly coverage gaps. More dates lie on the negative, 26-week-higher side. A diamond at zero shows the ties.")
 #note([Each bar counts dates in a 0.10-wide interval on one side of zero. For example, the first positive bar covers 0.01 through 0.10. The black diamond at zero records the #all.tie tied dates separately. A negative gap favours the 26-week bill.])
 
-On #near dates (including ties) the two coverage ratios were within ten cents per dollar of each other. Figure 1 also shows a concentration of observations farther to the left of zero. The 26-week advantage often extended beyond the smallest difference that Treasury’s two-decimal reporting can distinguish.
+On #paired-summary.within_ten_cents dates (including ties) the two coverage ratios were within ten cents per dollar of each other. The middle half of the gaps runs from #fixed(paired-summary.p25_gap, 2) to #fixed(paired-summary.p75_gap, 2) dollars bid per dollar accepted. The 26-week advantage at the lower quartile is appreciably larger than the 13-week advantage at the upper quartile.
 
 = Conclusion
 For these regular bill sales, the 26-week maturity more often attracted more bids per dollar accepted, while the 13-week maturity received more tendered dollars on average. Same-day matching gives these statements a common set of auction dates. It cannot tell whether a coverage difference came from investors’ maturity preferences, the amount offered, or the rates at which bids were submitted. Coverage also gives no direct measure of borrowing cost or the number of distinct bidders.

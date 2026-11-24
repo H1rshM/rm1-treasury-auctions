@@ -24,7 +24,7 @@ Run this single command from the root:
 python run_all.py
 ```
 
-The full rebuild takes approximately 2 seconds (0.03 minutes) on the tested Linux machine, excluding package installation. It recreates both derived CSVs, both tables, the figure and `paper/paper.pdf`. The raw CSV is the sole data input. After dependency installation the rebuild can run offline.
+The full rebuild takes approximately 2 seconds (0.03 minutes) on the tested Linux machine, excluding package installation. It recreates the three derived CSVs, both tables, the figure and `paper/paper.pdf`. The raw CSV is the sole data input. After dependency installation the rebuild can run offline.
 
 ## Output map
 
@@ -34,4 +34,4 @@ The full rebuild takes approximately 2 seconds (0.03 minutes) on the tested Linu
 | Table 2. Within-date coverage gaps and frequency of higher coverage | `code/analyze_auctions.py` | `output/tables/table2_paired_gaps.csv` |
 | Figure 1. Distribution of same-day coverage gaps | `code/analyze_auctions.py` | `output/figures/figure1_gap_distribution.svg` |
 
-`code/build_sample.py` creates `data/derived/sample_counts.csv` and `data/derived/paired_auctions.csv`. It verifies one-to-one date matching, successive auction weeks, valid amounts and agreement between the reconstructed subtotals and Treasury’s published ratios. An independent calculation from competitive, noncompetitive and foreign monetary authority components was also run against all 730 auctions during verification. The editable source `paper/paper.typ` reads the generated data, tables and figure directly. It formats the numbers in the text and exhibits at the precision shown.
+`code/build_sample.py` creates `data/derived/sample_counts.csv` and `data/derived/paired_auctions.csv`. It verifies one-to-one date matching, successive auction weeks, valid amounts and agreement between the reconstructed subtotals and Treasury’s published ratios. Each run also checks both dollar subtotals against their competitive, ordinary noncompetitive and foreign monetary authority components for all 730 auctions. `code/analyze_auctions.py` writes `data/derived/paired_summary.csv` for the text, including the number of dates with more dollars bid on the 13-week bill and higher coverage on the 26-week bill, and the comparison before rounding. The editable source `paper/paper.typ` reads the generated data, tables and figure directly. It formats the numbers in the text and exhibits at the precision shown.
