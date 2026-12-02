@@ -66,8 +66,21 @@ def build_sample():
     matches = rebuilt.round(2).eq(auctions["bid_to_cover"])
     assert matches.all(), auctions.loc[~matches, ["Auction Date", "CUSIP", "Bid To Cover Ratio"]]
 
+    # Use announced amounts to compare the planned sales, before any bids were placed.
+    auctions["offering_usd"] = pd.to_numeric(auctions["Offering Amount"], errors="raise")
+    assert auctions["offering_usd"].gt(0).fillna(False).all(), "Missing or nonpositive offering amount"
+    auctions["competitive_close_et"] = pd.to_datetime(
+        auctions["Closing Time (ET) - Competitive"], format="%I:%M %p", errors="raise"
+    ).dt.strftime("%H:%M")
+    assert auctions["competitive_close_et"].notna().all(), "Missing competitive bidding deadline"
+    assert auctions["Reopening"].isin(["Yes", "No"]).all(), "Missing or invalid reopening status"
+    auctions["reopening"] = auctions["Reopening"]
+
     # An outer join makes dates with only one maturity visible before forming pairs.
-    columns = ["Auction Date", "CUSIP", "term_days", "accepted_usd", "tendered_usd", "bid_to_cover"]
+    columns = [
+        "Auction Date", "CUSIP", "term_days", "accepted_usd", "tendered_usd", "bid_to_cover",
+        "offering_usd", "competitive_close_et", "reopening",
+    ]
     short = auctions.loc[auctions["Security Term"] == "13-Week", columns]
     long = auctions.loc[auctions["Security Term"] == "26-Week", columns]
     joined = short.merge(long, on="Auction Date", how="outer", validate="one_to_one",

@@ -14,7 +14,9 @@ The original Treasury export is in `data/raw/treasury_auctions_2026-11-24.csv`. 
 
 One row in the source describes an auction. A bill can be sold again under the same security identifier (CUSIP), so the script uses the CUSIP and issue date together to check for duplicates. It selects regular 13-week and 26-week bills by their advertised term and pairs them by auction date. The sample covers January 2019 through December 2025.
 
-In the paired data, `13w` and `26w` identify the two maturities. Amounts are in U.S. dollars and exclude Federal Reserve rollovers through the System Open Market Account (SOMA). Bid-to-cover is the amount bid divided by the amount accepted. The coverage gap is the 13-week ratio minus the 26-week ratio. A negative gap means the 26-week bill had higher coverage. Treasury publishes the ratios to two decimal places, so a reported tie can hide a small difference.
+In the paired data, `13w` and `26w` identify the two maturities. Bid and award amounts are in U.S. dollars and exclude Federal Reserve rollovers through the System Open Market Account (SOMA). Bid-to-cover is the amount bid divided by the amount accepted. The coverage gap is the 13-week ratio minus the 26-week ratio. A negative gap means the 26-week bill had higher coverage. Treasury publishes the ratios to two decimal places, so a reported tie can hide a small difference.
+
+The paired data also record Treasury’s announced offering size in U.S. dollars, the competitive bidding deadline in Eastern Time, and whether each sale reopened an existing security. Table 3 uses these fields to compare the coverage gap within subsets of auction dates.
 
 ## How to run
 
@@ -36,7 +38,7 @@ Run this command whenever you want to rebuild the project.
 python run_all.py
 ```
 
-The command reads the included raw CSV and rebuilds the derived data, both tables, the figure and `paper/paper.pdf`. It takes about two seconds (0.03 minutes) on the Linux machine used for testing, excluding package installation.
+The command reads the included raw CSV and rebuilds the derived data, all three tables, the figure and `paper/paper.pdf`. It takes about three seconds (0.05 minutes) on the Linux machine used for testing, excluding package installation.
 
 ## Output map
 
@@ -44,6 +46,7 @@ The command reads the included raw CSV and rebuilds the derived data, both table
 |---|---|---|
 | Table 1. Size and coverage of individual auctions | `code/analyze_auctions.py` | `output/tables/table1_characteristics.csv` |
 | Table 2. Within-date coverage gaps and frequency of higher coverage | `code/analyze_auctions.py` | `output/tables/table2_paired_gaps.csv` |
+| Table 3. Coverage gaps for auctions with similar conditions | `code/analyze_auctions.py` | `output/tables/table3_auction_conditions.csv` |
 | Figure 1. Distribution of same-day coverage gaps | `code/analyze_auctions.py` | `output/figures/figure1_gap_distribution.svg` |
 
 To trace a result, start with `data/derived/paired_auctions.csv`. Each row contains the two auctions on one date, their bid and award amounts, their coverage ratios and the gap. The cleaning script, `code/build_sample.py`, creates that file and records how many observations remain after each step in `data/derived/sample_counts.csv`. It checks the dollar amounts against their components and reconstructs Treasury’s published ratio for every auction in the sample.

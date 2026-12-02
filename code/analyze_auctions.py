@@ -46,6 +46,23 @@ def compare_dates(period, gap):
     return row
 
 
+def compare_auction_conditions(pairs, overall):
+    """Compare each auction feature separately; the subsets can overlap."""
+    same_offering = pairs["offering_usd_13w"].eq(pairs["offering_usd_26w"])
+    same_deadline = pairs["competitive_close_et_13w"].eq(pairs["competitive_close_et_26w"])
+    both_reopenings = pairs["reopening_13w"].eq("Yes") & pairs["reopening_26w"].eq("Yes")
+    subsets = [
+        ("Same announced offering size", same_offering),
+        ("Same competitive bidding deadline", same_deadline),
+        ("Both auctions were reopenings", both_reopenings),
+    ]
+    rows = [overall]
+    for label, keep in subsets:
+        rows.append(compare_dates(label, pairs.loc[keep, GAP]))
+    fields = ["period", "dates", "higher_26w", "higher_26w_pct", "median_gap"]
+    return pd.DataFrame(rows, columns=fields).rename(columns={"period": "comparison"})
+
+
 def summarize_pairs(pairs):
     """Quantities used in the text, computed here so the paper only formats results."""
     gap = pairs[GAP]
@@ -119,6 +136,9 @@ def main():
     assert sum(row["dates"] for row in annual) == overall["dates"]
     pd.DataFrame([overall, *annual]).to_csv(TABLES / "table2_paired_gaps.csv",
                                             index=False, float_format="%.6f")
+    compare_auction_conditions(pairs, overall).to_csv(
+        TABLES / "table3_auction_conditions.csv", index=False, float_format="%.6f"
+    )
     plot_distribution(pairs[GAP])
 
 
