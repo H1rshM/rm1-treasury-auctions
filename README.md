@@ -52,3 +52,7 @@ The command reads the included raw CSV and rebuilds the derived data, all three 
 To trace a result, start with `data/derived/paired_auctions.csv`. Each row contains the two auctions on one date, their bid and award amounts, their coverage ratios and the gap. The cleaning script, `code/build_sample.py`, creates that file and records how many observations remain after each step in `data/derived/sample_counts.csv`. It checks the dollar amounts against their components and reconstructs Treasury’s published ratio for every auction in the sample.
 
 The analysis script saves further results quoted in the paper, including the rounding check, in `data/derived/paired_summary.csv`. The editable paper, `paper/paper.typ`, reads the results directly from the generated files.
+
+## Use of AI tools
+
+ChatGPT was used for coding suggestions and assistance with implementing and revising code and preparing the replication package, grammar and wording checks, and reviewing the consistency and plausibility of results.
