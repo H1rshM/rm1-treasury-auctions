@@ -1,0 +1,7 @@
+sample_step,count,excluded
+Raw auction records,11154,0
+Auction records dated 2019–2025,2969,8185
+Bill records,2224,745
+Regular bill records,1767,457
+Regular 13-week and 26-week records,730,1037
+Distinct matched auction dates,365,0

@@ -1,5 +1,9 @@
 comparison,dates,higher_26w,higher_26w_pct,median_gap
 All dates,365,245,67.123288,-0.120000
 Same announced offering size,30,19,63.333333,-0.035000
+Different announced offering sizes,335,226,67.462687,-0.120000
 Same competitive bidding deadline,337,225,66.765579,-0.110000
+Different competitive bidding deadlines,28,20,71.428571,-0.150000
 Both auctions were reopenings,91,56,61.538462,-0.070000
+Not both reopenings,274,189,68.978102,-0.130000
+All three conditions,8,7,87.500000,-0.150000
